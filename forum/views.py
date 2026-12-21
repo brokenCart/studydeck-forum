@@ -6,6 +6,7 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.postgres.search import TrigramSimilarity
 from django.core.mail import send_mail
 from django.core.paginator import Paginator
+from django.db import connection
 from django.db.models import Count
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -39,12 +40,15 @@ def home(request, category_slug=None):
 
     search_query = request.GET.get("search")
     if search_query:
-        # NOTE: The database should be PostgreSQL
-        threads = (
-            threads.annotate(similarity=TrigramSimilarity("title", search_query))
-            .filter(similarity__gt=0.3)
-            .order_by("-similarity")
-        )
+        if connection.vendor == "postgresql":
+            threads = (
+                threads.annotate(similarity=TrigramSimilarity("title", search_query))
+                .filter(similarity__gt=0.3)
+                .order_by("-similarity")
+            )
+        else:
+            # pg_trgm is Postgres-only; fall back to a substring match elsewhere (e.g. SQLite in dev).
+            threads = threads.filter(title__icontains=search_query)
 
     paginator = Paginator(threads, PER_PAGE)
     page_number = request.GET.get("page", 1)
