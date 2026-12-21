@@ -24,6 +24,7 @@ env/
 
 # Environment Variables
 .env
+.env.prod
 .env.prod.db
 
 # Django-specific
